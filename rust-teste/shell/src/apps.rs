@@ -2108,6 +2108,11 @@ fn icone_do_recurso(res: &str, px: i32) -> Option<ui::Img> {
 }
 // ---- abrir
 const NO_OCCLUSION: &str = "--disable-features=CalculateNativeWinOcclusion";
+/// Exodus 26.12 closes at once when started with NO_OCCLUSION; it must open the normal way.
+fn recusa_sem_oclusao(app: &str) -> bool {
+    let p = app.trim_matches('"').replace('/', "\\").to_lowercase();
+    p.contains("\\exodus\\") && (p.ends_with("\\exodus.exe") || p.ends_with("\\update.exe"))
+}
 fn is_chromium(exe: &str) -> bool {
     let b = base_name(exe).to_lowercase();
     if ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "arc.exe", "thorium.exe"].contains(&b.as_str()) {
@@ -2279,7 +2284,7 @@ unsafe fn abrir_pelo_pidl(target: &str, admin: bool) {
 }
 /// apps Chromium/Electron: abre sem a "oclusão" (a miniatura do Mission Control fica viva)
 pub fn launch_no_occlusion(target: &str, args: &str, exe_hint: &str) -> bool {
-    if shell::setting("chromium_sem_oclusao", "1") != "1" {
+    if shell::setting("chromium_sem_oclusao", "1") != "1" || recusa_sem_oclusao(target) || recusa_sem_oclusao(exe_hint) {
         return false;
     }
     let (mut exe, mut cmd_args, mut dir) = (String::new(), String::new(), String::new());
@@ -3473,6 +3478,16 @@ pub fn show_in_finder(a: &App) {
 #[cfg(test)]
 mod dock_match_tests {
     use super::*;
+
+    #[test]
+    fn exodus_skips_the_no_occlusion_flag() {
+        assert!(recusa_sem_oclusao(r"C:\Users\u\AppData\Local\exodus\Exodus.exe"));
+        assert!(recusa_sem_oclusao(r"C:\Users\u\AppData\Local\exodus\app-26.12.14\Exodus.exe"));
+        assert!(recusa_sem_oclusao("\"C:/Users/u/AppData/Local/exodus/Update.exe\""));
+        assert!(!recusa_sem_oclusao(r"C:\Apps\exodus\other.exe"));
+        assert!(!recusa_sem_oclusao(r"C:\Users\u\AppData\Local\discord\Update.exe"));
+        assert!(!recusa_sem_oclusao(""));
+    }
 
     #[test]
     fn iphone_mirror_icon_does_not_apply_to_other_python_windows() {
